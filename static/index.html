@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Voice AI</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --bg: #080b12;
+      --surface: #0e1420;
+      --border: #1a2236;
+      --accent: #4f8ef7;
+      --accent2: #7c5cfc;
+      --glow: rgba(79,142,247,0.18);
+      --text: #e8edf5;
+      --muted: #5a6a82;
+      --user-bubble: #112240;
+      --ai-bubble: #0d1a2e;
+      --danger: #f7604f;
+      --success: #4febb4;
+      --mono: 'DM Mono', monospace;
+      --display: 'Syne', sans-serif;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-x: hidden;
+    }
+
+    /* Animated background grid */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 48px 48px;
+      opacity: 0.4;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      top: -30%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 700px;
+      height: 700px;
+      background: radial-gradient(circle, rgba(79,142,247,0.08) 0%, transparent 70%);
+      z-index: 0;
+      pointer-events: none;
+      animation: pulse-bg 6s ease-in-out infinite;
+    }
+
+    @keyframes pulse-bg {
+      0%, 100% { opacity: 0.5; transform: translateX(-50%) scale(1); }
+      50% { opacity: 1; transform: translateX(-50%) scale(1.15); }
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 760px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 0 16px;
+    }
+
+    /* Header */
+    header {
+      padding: 28px 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      box-shadow: 0 0 20px rgba(79,142,247,0.35);
+    }
+
+    .logo-text {
+      font-family: var(--display);
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+
+    .logo-text span {
+      color: var(--accent);
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 12px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+      animation: blink 2s ease-in-out infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    /* Chat area */
+    .chat-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    .chat-area::-webkit-scrollbar { width: 4px; }
+    .chat-area::-webkit-scrollbar-track { background: transparent; }
+    .chat-area::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .message {
+      display: flex;
+      gap: 12px;
+      animation: slide-in 0.3s cubic-bezier(.2,.8,.4,1);
+    }
+
+    @keyframes slide-in {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .message.user { flex-direction: row-reverse; }
+
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .avatar.ai {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      box-shadow: 0 0 12px rgba(79,142,247,0.3);
+    }
+
+    .avatar.user-av {
+      background: var(--user-bubble);
+      border: 1px solid var(--border);
+    }
+
+    .bubble {
+      max-width: 78%;
+      padding: 12px 16px;
+      border-radius: 4px 14px 14px 14px;
+      font-size: 13.5px;
+      line-height: 1.65;
+      border: 1px solid var(--border);
+      position: relative;
+    }
+
+    .message.user .bubble {
+      background: var(--user-bubble);
+      border-radius: 14px 4px 14px 14px;
+      border-color: rgba(79,142,247,0.2);
+    }
+
+    .message.ai .bubble {
+      background: var(--ai-bubble);
+    }
+
+    .bubble .speaker-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 14px;
+      opacity: 0;
+      transition: opacity 0.2s;
+      padding: 2px 4px;
+    }
+
+    .message.ai .bubble:hover .speaker-btn { opacity: 1; }
+
+    .bubble .meta {
+      font-size: 10px;
+      color: var(--muted);
+      margin-top: 6px;
+      letter-spacing: 0.3px;
+    }
+
+    /* Typing indicator */
+    .typing-indicator {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    .dots {
+      display: flex;
+      gap: 5px;
+      padding: 14px 18px;
+      background: var(--ai-bubble);
+      border: 1px solid var(--border);
+      border-radius: 4px 14px 14px 14px;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: bounce 1.2s ease-in-out infinite;
+    }
+
+    .dot:nth-child(2) { animation-delay: 0.2s; }
+    .dot:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes bounce {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+      40% { transform: translateY(-6px); opacity: 1; }
+    }
+
+    /* Empty state */
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 40px 20px;
+      text-align: center;
+    }
+
+    .empty-icon {
+      width: 72px;
+      height: 72px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, rgba(79,142,247,0.15), rgba(124,92,252,0.15));
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      margin-bottom: 6px;
+    }
+
+    .empty-state h2 {
+      font-family: var(--display);
+      font-size: 22px;
+      font-weight: 700;
+    }
+
+    .empty-state p {
+      color: var(--muted);
+      font-size: 13px;
+      max-width: 300px;
+      line-height: 1.6;
+    }
+
+    .suggestions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 8px;
+    }
+
+    .suggestion-chip {
+      padding: 7px 14px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .suggestion-chip:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: rgba(79,142,247,0.05);
+    }
+
+    /* Mic orb */
+    .mic-section {
+      padding: 20px 0 28px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      border-top: 1px solid var(--border);
+    }
+
+    .waveform {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      height: 32px;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .waveform.active { opacity: 1; }
+
+    .wave-bar {
+      width: 3px;
+      border-radius: 2px;
+      background: var(--accent);
+      animation: wave 1s ease-in-out infinite;
+      height: 8px;
+    }
+
+    .wave-bar:nth-child(1) { animation-delay: 0s; }
+    .wave-bar:nth-child(2) { animation-delay: 0.1s; }
+    .wave-bar:nth-child(3) { animation-delay: 0.2s; }
+    .wave-bar:nth-child(4) { animation-delay: 0.3s; }
+    .wave-bar:nth-child(5) { animation-delay: 0.2s; }
+    .wave-bar:nth-child(6) { animation-delay: 0.1s; }
+    .wave-bar:nth-child(7) { animation-delay: 0s; }
+
+    @keyframes wave {
+      0%, 100% { height: 6px; opacity: 0.4; }
+      50% { height: 28px; opacity: 1; }
+    }
+
+    .mic-orb-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .mic-ripple {
+      position: absolute;
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      border: 1.5px solid var(--accent);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .mic-ripple.r1 { animation: ripple 2s ease-out infinite; }
+    .mic-ripple.r2 { animation: ripple 2s ease-out infinite 0.6s; }
+    .mic-ripple.r3 { animation: ripple 2s ease-out infinite 1.2s; }
+
+    @keyframes ripple {
+      0% { transform: scale(1); opacity: 0.5; }
+      100% { transform: scale(2.2); opacity: 0; }
+    }
+
+    .mic-ripple.hidden { display: none; }
+
+    .mic-btn {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: white;
+      font-size: 26px;
+      cursor: pointer;
+      transition: all 0.25s cubic-bezier(.2,.8,.4,1);
+      box-shadow: 0 4px 24px rgba(79,142,247,0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      z-index: 1;
+    }
+
+    .mic-btn:hover {
+      transform: scale(1.08);
+      box-shadow: 0 6px 32px rgba(79,142,247,0.5);
+    }
+
+    .mic-btn:active { transform: scale(0.96); }
+
+    .mic-btn.listening {
+      background: linear-gradient(135deg, var(--danger), #fc5c7d);
+      box-shadow: 0 4px 24px rgba(247,96,79,0.45);
+      animation: mic-pulse 1.2s ease-in-out infinite;
+    }
+
+    @keyframes mic-pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+
+    .mic-btn.speaking {
+      background: linear-gradient(135deg, var(--success), #36d1dc);
+      box-shadow: 0 4px 24px rgba(79,235,180,0.4);
+    }
+
+    .status-text {
+      font-size: 12px;
+      color: var(--muted);
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      height: 16px;
+    }
+
+    /* Bottom input bar */
+    .input-row {
+      display: flex;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .text-input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-family: var(--mono);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .text-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(79,142,247,0.1);
+    }
+
+    .text-input::placeholder { color: var(--muted); }
+
+    .send-btn {
+      padding: 12px 20px;
+      background: var(--accent);
+      border: none;
+      border-radius: 10px;
+      color: white;
+      font-family: var(--mono);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-weight: 500;
+    }
+
+    .send-btn:hover { background: #6aa0f9; transform: translateY(-1px); }
+    .send-btn:active { transform: translateY(0); }
+    .send-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* Error toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--danger);
+      color: white;
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-family: var(--mono);
+      z-index: 999;
+      transition: transform 0.3s;
+    }
+
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 500px) {
+      .bubble { max-width: 90%; }
+      .logo-text { font-size: 17px; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🎙️</div>
+      <div class="logo-text">Voice<span>AI</span></div>
+    </div>
+    <div class="status-pill">
+      <div class="status-dot"></div>
+      Online
+    </div>
+  </header>
+
+  <div class="chat-area" id="chatArea">
+    <div class="empty-state" id="emptyState">
+      <div class="empty-icon">🎙️</div>
+      <h2>Start a Conversation</h2>
+      <p>Press the mic button to speak, or type below. Your voice AI is ready.</p>
+      <div class="suggestions">
+        <button class="suggestion-chip" onclick="sendText('What can you help me with?')">What can you do?</button>
+        <button class="suggestion-chip" onclick="sendText('Tell me a fun fact')">Fun fact</button>
+        <button class="suggestion-chip" onclick="sendText('Explain quantum computing simply')">Explain quantum computing</button>
+        <button class="suggestion-chip" onclick="sendText('Write a short poem about the ocean')">Ocean poem</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="mic-section">
+    <div class="waveform" id="waveform">
+      <div class="wave-bar"></div>
+      <div class="wave-bar"></div>
+      <div class="wave-bar"></div>
+      <div class="wave-bar"></div>
+      <div class="wave-bar"></div>
+      <div class="wave-bar"></div>
+      <div class="wave-bar"></div>
+    </div>
+
+    <div class="mic-orb-wrap">
+      <div class="mic-ripple r1" id="r1"></div>
+      <div class="mic-ripple r2" id="r2"></div>
+      <div class="mic-ripple r3" id="r3"></div>
+      <button class="mic-btn" id="micBtn" onclick="toggleMic()" title="Hold to speak">🎙️</button>
+    </div>
+
+    <div class="status-text" id="statusText">tap to speak</div>
+
+    <div class="input-row">
+      <input
+        type="text"
+        class="text-input"
+        id="textInput"
+        placeholder="Or type your message..."
+        onkeydown="if(event.key==='Enter') sendText()"
+      />
+      <button class="send-btn" id="sendBtn" onclick="sendText()">Send</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ─── State ────────────────────────────────────────────
+  let history = [];
+  let isListening = false;
+  let isSpeaking = false;
+  let recognition = null;
+  let currentUtterance = null;
+
+  // ─── DOM refs ─────────────────────────────────────────
+  const chatArea   = document.getElementById('chatArea');
+  const emptyState = document.getElementById('emptyState');
+  const micBtn     = document.getElementById('micBtn');
+  const statusText = document.getElementById('statusText');
+  const waveform   = document.getElementById('waveform');
+  const textInput  = document.getElementById('textInput');
+  const sendBtn    = document.getElementById('sendBtn');
+  const toast      = document.getElementById('toast');
+  const ripples    = [document.getElementById('r1'), document.getElementById('r2'), document.getElementById('r3')];
+
+  // ─── Speech Recognition setup ─────────────────────────
+  function initRecognition() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      showToast('Speech recognition not supported in this browser.');
+      return null;
+    }
+    const rec = new SpeechRecognition();
+    rec.continuous = false;
+    rec.interimResults = true;
+    rec.lang = 'en-US';
+
+    rec.onresult = (e) => {
+      const transcript = Array.from(e.results)
+        .map(r => r[0].transcript)
+        .join('');
+      textInput.value = transcript;
+      if (e.results[e.results.length - 1].isFinal) {
+        stopListening();
+        if (transcript.trim()) sendText(transcript.trim());
+      }
+    };
+
+    rec.onerror = (e) => {
+      stopListening();
+      if (e.error !== 'no-speech') showToast(`Mic error: ${e.error}`);
+    };
+
+    rec.onend = () => { if (isListening) stopListening(); };
+    return rec;
+  }
+
+  // ─── Mic toggle ───────────────────────────────────────
+  function toggleMic() {
+    if (isSpeaking) { stopSpeaking(); return; }
+    if (isListening) { stopListening(); return; }
+    startListening();
+  }
+
+  function startListening() {
+    if (!recognition) recognition = initRecognition();
+    if (!recognition) return;
+    try {
+      recognition.start();
+      isListening = true;
+      micBtn.classList.add('listening');
+      micBtn.textContent = '⏹️';
+      statusText.textContent = 'listening...';
+      waveform.classList.add('active');
+      ripples.forEach(r => r.classList.remove('hidden'));
+    } catch(e) {
+      showToast('Could not start microphone. Please allow mic access.');
+    }
+  }
+
+  function stopListening() {
+    isListening = false;
+    micBtn.classList.remove('listening');
+    micBtn.textContent = '🎙️';
+    statusText.textContent = 'tap to speak';
+    waveform.classList.remove('active');
+    ripples.forEach(r => r.classList.add('hidden'));
+    if (recognition) { try { recognition.stop(); } catch(e){} }
+  }
+
+  function stopSpeaking() {
+    window.speechSynthesis.cancel();
+    isSpeaking = false;
+    micBtn.classList.remove('speaking');
+    micBtn.textContent = '🎙️';
+    statusText.textContent = 'tap to speak';
+  }
+
+  // ─── Send message ─────────────────────────────────────
+  async function sendText(override) {
+    const text = override !== undefined ? override : textInput.value.trim();
+    if (!text) return;
+    textInput.value = '';
+    sendBtn.disabled = true;
+
+    // Hide empty state
+    emptyState.style.display = 'none';
+
+    // Append user message
+    appendMessage('user', text);
+    history.push({ role: 'user', content: text });
+
+    // Show typing indicator
+    const typingEl = showTyping();
+
+    try {
+      const res = await fetch('/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text, history: history.slice(-10) })
+      });
+
+      const data = await res.json();
+      typingEl.remove();
+
+      if (data.reply) {
+        appendMessage('ai', data.reply);
+        history.push({ role: 'assistant', content: data.reply });
+        speakText(data.reply);
+      } else {
+        showToast('No response from AI.');
+      }
+    } catch (e) {
+      typingEl.remove();
+      showToast('Connection error. Is the server running?');
+    } finally {
+      sendBtn.disabled = false;
+    }
+  }
+
+  // ─── Speak response ───────────────────────────────────
+  function speakText(text) {
+    if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.rate = 1.0;
+    utter.pitch = 1.0;
+    utter.volume = 1.0;
+
+    // Pick a nice voice if available
+    const voices = window.speechSynthesis.getVoices();
+    const preferred = voices.find(v =>
+      v.name.includes('Google') ||
+      v.name.includes('Samantha') ||
+      v.name.includes('Karen') ||
+      v.name.includes('Daniel')
+    );
+    if (preferred) utter.voice = preferred;
+
+    utter.onstart = () => {
+      isSpeaking = true;
+      micBtn.classList.add('speaking');
+      micBtn.textContent = '🔊';
+      statusText.textContent = 'speaking... (tap to stop)';
+    };
+
+    utter.onend = () => {
+      isSpeaking = false;
+      micBtn.classList.remove('speaking');
+      micBtn.textContent = '🎙️';
+      statusText.textContent = 'tap to speak';
+    };
+
+    window.speechSynthesis.speak(utter);
+  }
+
+  // ─── UI helpers ───────────────────────────────────────
+  function appendMessage(role, text) {
+    const div = document.createElement('div');
+    div.className = `message ${role}`;
+
+    const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    div.innerHTML = `
+      <div class="avatar ${role === 'ai' ? 'ai' : 'user-av'}">${role === 'ai' ? '🤖' : '👤'}</div>
+      <div class="bubble">
+        ${role === 'ai' ? `<button class="speaker-btn" title="Read aloud" onclick="speakText(this.closest('.bubble').querySelector('.bubble-text').textContent)">🔊</button>` : ''}
+        <span class="bubble-text">${escapeHtml(text)}</span>
+        <div class="meta">${time}</div>
+      </div>
+    `;
+
+    chatArea.appendChild(div);
+    chatArea.scrollTop = chatArea.scrollHeight;
+    return div;
+  }
+
+  function showTyping() {
+    const div = document.createElement('div');
+    div.className = 'typing-indicator';
+    div.innerHTML = `
+      <div class="avatar ai">🤖</div>
+      <div class="dots">
+        <div class="dot"></div>
+        <div class="dot"></div>
+        <div class="dot"></div>
+      </div>
+    `;
+    chatArea.appendChild(div);
+    chatArea.scrollTop = chatArea.scrollHeight;
+    return div;
+  }
+
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 3500);
+  }
+
+  function escapeHtml(text) {
+    return text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  // Load voices (Chrome requires this event)
+  window.speechSynthesis?.addEventListener('voiceschanged', () => {
+    window.speechSynthesis.getVoices();
+  });
+
+  // Init ripples hidden
+  ripples.forEach(r => r.classList.add('hidden'));
+</script>
+</body>
+</html>
